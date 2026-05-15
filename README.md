@@ -73,7 +73,7 @@ insurance-rag-assistant/
 ├── faq_data.py
 ├── vector_store.py
 ├── prompt.py
-├── .env
+├── .env.example
 ├── requirements.txt
 └── README.md
 ```
@@ -96,7 +96,11 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Create `.env`
+Copy `.env.example` to `.env` and set your API key (never commit `.env`):
+
+```bash
+cp .env.example .env
+```
 
 ```env
 OPENAI_API_KEY=your_api_key
