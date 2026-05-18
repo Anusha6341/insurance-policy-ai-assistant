@@ -1,36 +1,26 @@
 {
     "version": "0.2.0",
     "configurations": [
-        
         {
-            "name": "Flask: app.py (recommended)",
+            "name": "1. Flask API (start here)",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/app.py",
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",
             "envFile": "${workspaceFolder}/.env",
-            "justMyCode": false,
+            "justMyCode": true,
             "jinja": true
         },
         {
-            "name": "Python Debugger: Flask",
+            "name": "2. RAG only (vector_store)",
             "type": "debugpy",
             "request": "launch",
-            "module": "flask",
+            "program": "${workspaceFolder}/vector_store.py",
+            "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",
-            "envFile": "${workspaceFolder}/.env",
-            "env": {
-                "FLASK_APP": "app.py",
-                "FLASK_DEBUG": "0"
-            },
-            "args": [
-                "run",
-                "--no-debugger",
-                "--no-reload"
-            ],
-            "jinja": true,
-            "justMyCode": false
+            "justMyCode": true,
+            "stopOnEntry": false
         }
     ]
 }

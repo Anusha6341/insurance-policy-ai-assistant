@@ -2,15 +2,13 @@ from sentence_transformers import SentenceTransformer
 from FAQ import FAQS
 import faiss
 import numpy as np
+from pdf_loader import load_policy_chunks
 
 model = SentenceTransformer(
     'all-MiniLM-L6-v2'
 )
 
-documents = [
-    faq["answer"]
-    for faq in FAQS
-]
+documents = load_policy_chunks()
 
 embeddings=model.encode(documents)
 
@@ -25,7 +23,7 @@ index.add(
 )
 
 
-def retrieve_context(question,k=1):
+def retrieve_context(question,k=3):
 
     query_embedding=model.encode([question])
 
@@ -41,5 +39,4 @@ def retrieve_context(question,k=1):
         results.append(
             documents[idx]
         )
-
     return "\n".join(results)

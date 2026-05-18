@@ -104,8 +104,6 @@ Customer Question:
     })
 
 
-if __name__=="__main__":
-    app.run(
-        debug=True,
-        use_reloader=False
-    )
+if __name__ == "__main__":
+    # debug=False: Werkzeug debugger conflicts with VS Code; use F5 + breakpoints instead
+    app.run(host="127.0.0.1", port=5000, debug=False, use_reloader=False)

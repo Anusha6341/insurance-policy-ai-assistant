@@ -1,4 +1,7 @@
 {
     "debug.justMyCode": false,
-    "python.debugging.justMyCode": false
+    "python.debugging.justMyCode": false,
+    "debugpy.debugJustMyCode": false,
+    "debug.stepping.enableFilters": false,
+    "debug.stepping.skipFiles": []
 }
