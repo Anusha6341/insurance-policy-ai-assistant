@@ -3,6 +3,7 @@ from openai import OpenAI
 from dotenv import load_dotenv
 from prompt import SYSTEM_PROMPT
 from FAQ import FAQS
+from vector_store import retrieve_context
 import os
 
 load_dotenv()
@@ -12,13 +13,6 @@ client = OpenAI(
 )
 
 app = Flask(__name__)
-
-def retrieve_context(question):
-    for faq in FAQS:
-        if faq["question"].lower() in question.lower():
-            return faq["answer"]
-    return "No specific context found. Answer may vary by policy."
-
 
 @app.route("/")
 def index():
@@ -56,32 +50,62 @@ def index():
     """, 200, {"Content-Type": "text/html; charset=utf-8"}
 
 
-@app.route("/explain", methods=["POST"])
+@app.route("/explain",methods=["POST"])
 def explain():
-    
-    data = request.get_json(silent=True)
-    if not data or "question" not in data:
-        return jsonify({"error": "JSON body must include 'question'"}), 400
 
-    question = data["question"]
+    data=request.json
 
-    try:
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {
-                    "role": "system",
-                    "content": SYSTEM_PROMPT + "\n\n" + retrieve_context(question),
-                },
-                {"role": "user", "content": question},
-            ],
-        )
-        answer = response.choices[0].message.content
-        return jsonify({"answer": answer})
-    except Exception as exc:
-        print(f"OpenAI error: {exc}")
-        return jsonify({"error": str(exc)}), 500
+    question=data["question"]
 
-if __name__ == "__main__":
-    # debug=False avoids Werkzeug's debugger conflicting with VS Code debugpy
-    app.run(host="127.0.0.1", port=5000, debug=False, use_reloader=False)
+    context=retrieve_context(
+        question
+    )
+
+    prompt=f"""
+Insurance Context:
+
+{context}
+
+Customer Question:
+
+{question}
+"""
+
+    response=client.chat.completions.create(
+
+        model="gpt-4.1-mini",
+
+        messages=[
+
+            {
+                "role":"system",
+                "content":
+                SYSTEM_PROMPT
+            },
+
+            {
+                "role":"user",
+                "content":
+                prompt
+            }
+
+        ]
+    )
+
+    return jsonify({
+
+        "answer":
+        response.choices[0]
+        .message.content,
+
+        "retrieved_context":
+        context
+
+    })
+
+
+if __name__=="__main__":
+    app.run(
+        debug=True,
+        use_reloader=False
+    )
