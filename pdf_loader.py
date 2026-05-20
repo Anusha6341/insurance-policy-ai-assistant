@@ -2,14 +2,14 @@ from pypdf import PdfReader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 import os
 
-def load_policy_chunks():
-
-    all_chunks=[]
+def load_documents():
 
     splitter=RecursiveCharacterTextSplitter(
         chunk_size=500,
         chunk_overlap=100
     )
+
+    docs=[]
 
     folder="policy_docs"
 
@@ -28,13 +28,22 @@ def load_policy_chunks():
 
             for page in reader.pages:
 
-                page_text=page.extract_text()
+                extracted=page.extract_text()
 
-                if page_text:
-                    text += page_text
+                if extracted:
+                    text += extracted
 
             chunks=splitter.split_text(text)
 
-            all_chunks.extend(chunks)
+            for i,chunk in enumerate(chunks):
 
-    return all_chunks
+                docs.append({
+
+                    "content":chunk,
+
+                    "source":file,
+
+                    "chunk_id":i
+                })
+
+    return docs

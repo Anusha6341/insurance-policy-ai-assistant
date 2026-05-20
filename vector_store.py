@@ -1,42 +1,65 @@
-from sentence_transformers import SentenceTransformer
-from FAQ import FAQS
+import pickle
 import faiss
 import numpy as np
-from pdf_loader import load_policy_chunks
 
-model = SentenceTransformer(
-    'all-MiniLM-L6-v2'
+from sentence_transformers import SentenceTransformer
+
+model=SentenceTransformer(
+    "all-MiniLM-L6-v2"
 )
 
-documents = load_policy_chunks()
-
-embeddings=model.encode(documents)
-
-dimension=embeddings.shape[1]
-
-index=faiss.IndexFlatL2(dimension)
-
-index.add(
-    np.array(
-        embeddings
-    ).astype("float32")
+index=faiss.read_index(
+    "faiss_index/index.faiss"
 )
 
+with open(
+    "faiss_index/metadata.pkl",
+    "rb"
+) as f:
 
-def retrieve_context(question,k=3):
+    docs=pickle.load(f)
 
-    query_embedding=model.encode([question])
 
-    distances,indices=index.search(
-        np.array(query_embedding).astype("float32"),
-        k
+def retrieve_context(
+        question,
+        k=3,
+        threshold=50
+):
+    
+    embedding=model.encode(
+        [question], 
+        normalize_embeddings=True
+    )
+
+    distances,indices=(
+        index.search(
+            np.array(
+                embedding
+            ).astype(
+                "float32"
+            ),
+            k
+        )
     )
 
     results=[]
+    
+    for score,idx in zip(
+            distances[0],
+            indices[0]
+    ):
 
-    for idx in indices[0]:
+        if score < threshold:
+          
+            results.append({
 
-        results.append(
-            documents[idx]
-        )
-    return "\n".join(results)
+                "content":
+                docs[idx]["content"],
+
+                "source":
+                docs[idx]["source"]
+
+            })
+
+
+    return results

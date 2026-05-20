@@ -2,13 +2,15 @@ from flask import Flask, request, jsonify
 from openai import OpenAI
 from dotenv import load_dotenv
 from prompt import SYSTEM_PROMPT
-from vector_store import retrieve_context
+from agent import run_agent
 import os
 
 load_dotenv()
 
 client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY")
+    api_key=os.getenv(
+        "OPENAI_API_KEY"
+    )
 )
 
 app = Flask(__name__)
@@ -16,112 +18,239 @@ app = Flask(__name__)
 
 @app.route("/")
 def index():
-    return """
-    <h1>Policy Explanation Assistant</h1>
 
-    <form onsubmit="submitQuestion(event)">
-      <label>
-        Question:
-        <input
-            name="question"
-            id="question"
-            size="60"
-            required>
-      </label>
+    html = r"""
+<!DOCTYPE html>
 
-      <button type="submit">
-        Explain
-      </button>
-    </form>
+<html>
 
-    <pre id="answer"></pre>
+<head>
+
+<title>
+Policy Assistant
+</title>
+
+</head>
+
+
+<body>
+
+<h1>
+Policy Explanation Assistant (Agentic RAG)
+</h1>
+
+
+<form id="askForm">
+
+<label>
+Question:
+</label>
+
+
+<input
+    type="text"
+    id="question"
+    size="60"
+    required
+>
+
+
+<button type="submit">
+
+Ask
+
+</button>
+
+</form>
+
+<br>
+
+<div id="answer"></div>
+
 
 <script>
+
+document
+.getElementById(
+    "askForm"
+)
+.addEventListener(
+    "submit",
+
+    submitQuestion
+);
+
 
 async function submitQuestion(e){
 
     e.preventDefault();
 
-    const answerEl =
+
+    const answerEl=
+
         document.getElementById(
             "answer"
         );
 
-    answerEl.textContent =
+
+    answerEl.innerHTML=
         "Loading...";
 
-    const question =
+
+    const question=
+
         document.getElementById(
             "question"
         ).value;
 
+
     try{
 
-        const res =
+
+        const response=
+
             await fetch(
                 "/explain",
                 {
+
                     method:"POST",
 
                     headers:{
+
                         "Content-Type":
                         "application/json"
+
                     },
 
                     body:JSON.stringify({
-                        question
+
+                        question:question
+
                     })
+
                 }
+
             );
 
-        const data =
-            await res.json();
 
-        if(!res.ok){
+        const data=
 
-            answerEl.textContent =
-                data.error ||
-                "Request failed";
+            await response.json();
 
-            return;
-        }
 
-        let output =
-            data.answer;
+        console.log(data);
+
+
+        let sourcesHtml=
+
+            "<li>No sources</li>";
+
 
         if(
+
             data.sources &&
-            data.sources.length > 0
+
+            data.sources.length>0
+
         ){
 
-            output +=
-                "\\n\\nSources:\\n";
+            sourcesHtml=
 
-            output +=
-                data.sources.join(
-                    "\\n"
-                );
+                data.sources
+
+                .map(
+
+                    s=>`<li>${s}</li>`
+
+                )
+
+                .join("");
+
         }
 
-        answerEl.textContent =
-            output;
+
+        answerEl.innerHTML=`
+
+        <h3>Answer</h3>
+
+        <ul>
+
+        <li>
+
+        ${data.answer || "No answer"}
+
+        </li>
+
+        </ul>
+
+
+        <h3>Tool Used</h3>
+
+        <ul>
+
+        <li>
+
+        ${data.tool_used || "none"}
+
+        </li>
+
+        </ul>
+
+
+        <h3>Sources</h3>
+
+        <ul>
+
+        ${sourcesHtml}
+
+        </ul>
+
+        `;
+
 
     }
+
     catch(err){
 
-        answerEl.textContent =
-            "Error: "
-            + err.message;
+        console.error(
+            err
+        );
+
+
+        answerEl.innerHTML=
+
+        `<h3>Error</h3>
+
+        <ul>
+
+        <li>
+
+        ${err.message}
+
+        </li>
+
+        </ul>`;
+
     }
 
-    return false;
 }
 
 </script>
-    """, 200, {
+
+
+</body>
+
+</html>
+
+"""
+
+    return html,200,{
+
         "Content-Type":
         "text/html; charset=utf-8"
+
     }
+
 
 
 @app.route(
@@ -130,69 +259,132 @@ async function submitQuestion(e){
 )
 def explain():
 
-    print("API reached")
+    print(
+        "Agent API reached"
+    )
 
-    data = request.get_json()
 
-    if not data or "question" not in data:
+    data=request.get_json()
+
+
+    if(
+
+        not data or
+
+        "question"
+        not in data
+
+    ):
 
         return jsonify({
+
             "error":
             "Question missing"
+
         }),400
 
 
-    question=data["question"]
+    question= data["question"]
 
-    retrieved= retrieve_context(
+
+    tool_result= run_agent(
             question
         )
 
-    context="\\n\\n".join(
 
-        [
-            r["content"]
-
-            for r in retrieved
+    tool_name=tool_result[
+            "tool"
         ]
 
-    )
 
-    sources=list(
+    tool_data= tool_result[
+            "result"
+        ]
 
-        set(
+
+    sources=[]
+
+
+    if isinstance(
+        tool_data,
+        list
+    ):
+
+
+        context="\n\n".join(
 
             [
-                r["source"]
 
-                for r in retrieved
+                d["content"]
+
+                for d in tool_data
+
             ]
 
         )
 
-    )
+
+        sources=list(
+
+            set(
+
+                [
+
+                    d.get(
+                        "source",
+                        "unknown"
+                    )
+
+                    for d in tool_data
+
+                ]
+
+            )
+
+        )
+
+    else:
+
+        context= str(
+                tool_data
+            )
+
 
     user_prompt=f"""
-Policy Context:
+
+Tool Used:
+
+{tool_name}
+
+
+Tool Output:
 
 {context}
+
 
 Customer Question:
 
 {question}
+
 """
+
 
     response=(
 
-        client.chat.completions.create(
+        client
+        .chat
+        .completions
+        .create(
 
-            model="gpt-4.1-mini",
+            model=
+            "gpt-4.1-mini",
 
             messages=[
 
                 {
 
-                    "role":"system",
+                    "role":
+                    "system",
 
                     "content":
                     SYSTEM_PROMPT
@@ -201,26 +393,37 @@ Customer Question:
 
                 {
 
-                    "role":"user",
+                    "role":
+                    "user",
 
                     "content":
                     user_prompt
+
                 }
 
             ]
+
         )
+
     )
 
+
     answer=(
+
         response
         .choices[0]
         .message.content
+
     )
+
 
     return jsonify({
 
         "answer":
         answer,
+
+        "tool_used":
+        tool_name,
 
         "sources":
         sources
@@ -228,11 +431,17 @@ Customer Question:
     })
 
 
+
 if __name__=="__main__":
 
     app.run(
+
         host="127.0.0.1",
+
         port=5000,
+
         debug=True,
+
         use_reloader=False
+
     )
